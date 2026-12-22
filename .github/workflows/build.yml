@@ -1,0 +1,93 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with: { distribution: temurin, java-version: 21 }
+      - run: swift test
+      - name: Build the universal app
+        run: |
+          [[ $GITHUB_REF == refs/tags/v* ]] && export VERSION=${GITHUB_REF_NAME#v}
+          ./Scripts/build-app.sh
+      - name: Check that the app starts
+        run: |
+          MCSOURCE_HOME=$RUNNER_TEMP/home dist/MCSource.app/Contents/MacOS/MCSource & pid=$!
+          sleep 15
+          kill -0 $pid
+          kill $pid
+      - uses: actions/upload-artifact@v7.0.2
+        if: matrix.os == 'macos-26'
+        with: { name: MCSource-macOS, path: dist/MCSource-macOS.zip, if-no-files-found: error }
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64 }
+          - { os: windows-11-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      MCSOURCE_FIXTURE: ${{ github.workspace }}\fixture
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-dotnet@v6.1.0
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet test windows/MCSource.Tests
+      - name: Build the app
+        run: |
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { '1.0.0' }
+          ./Scripts/build-windows.ps1 -Arch ${{ matrix.arch }} -Version $version
+      - name: Drive the real window
+        timeout-minutes: 6
+        env:
+          MCSOURCE_HOME: ${{ github.workspace }}\fixture
+        run: |
+          $app = Start-Process "dist/windows-${{ matrix.arch }}/MCSource/MCSource.exe" -ArgumentList '--self-test', 'self-test' -PassThru
+          $null = $app.Handle
+          $finished = $app.WaitForExit(240000)
+          Get-Content self-test/result.txt -ErrorAction SilentlyContinue
+          if (-not $finished) { $app.Kill(); throw 'The self-test did not finish.' }
+          if ($app.ExitCode -ne 0) { throw "The self-test ended with exit code $($app.ExitCode)." }
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with: { name: 'self-test-${{ matrix.arch }}', path: 'self-test/*.*' }
+      - uses: actions/upload-artifact@v7.0.2
+        with: { name: 'MCSource-windows-${{ matrix.arch }}', path: 'dist/MCSource-windows-${{ matrix.arch }}.zip', if-no-files-found: error }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with: { pattern: MCSource-*, path: files, merge-multiple: true }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd files && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" files/* --title "MCSource ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md

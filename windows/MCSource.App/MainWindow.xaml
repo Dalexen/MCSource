@@ -1,0 +1,160 @@
+<Window x:Class="MCSource.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MCSource.App"
+        Title="MCSource" Width="1280" Height="800" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterScreen">
+  <Window.InputBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{x:Static local:MainWindow.SaveCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+S" Command="{x:Static local:MainWindow.ExportCommand}" />
+    <KeyBinding Gesture="Ctrl+W" Command="{x:Static local:MainWindow.CloseFileCommand}" />
+    <KeyBinding Gesture="Ctrl+B" Command="{x:Static local:MainWindow.CompileEditsCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+B" Command="{x:Static local:MainWindow.CompileAllCommand}" />
+  </Window.InputBindings>
+  <Window.Resources>
+    <DataTemplate x:Key="PathRow">
+      <StackPanel ToolTip="{Binding Path}">
+        <TextBlock Text="{Binding Name}" />
+        <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </DataTemplate>
+  </Window.Resources>
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="230" MinWidth="170" />
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <DockPanel Margin="10">
+      <ComboBox x:Name="SideBox" DockPanel.Dock="Top" Margin="0,0,0,6" SelectedIndex="0" SelectionChanged="SideChanged" AutomationProperties.Name="Side">
+        <ComboBoxItem Content="Client" />
+        <ComboBoxItem Content="Server" />
+      </ComboBox>
+      <ComboBox x:Name="FilterBox" DockPanel.Dock="Top" Margin="0,0,0,6" SelectedIndex="0" SelectionChanged="FilterChanged" AutomationProperties.Name="Versions to show">
+        <ComboBoxItem Content="Releases" />
+        <ComboBoxItem Content="Snapshots" />
+        <ComboBoxItem Content="All versions" />
+        <ComboBoxItem Content="Downloaded" />
+      </ComboBox>
+      <TextBox x:Name="VersionQuery" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="FilterChanged"
+               ToolTip="Find a version" AutomationProperties.Name="Find a version" />
+      <TextBlock x:Name="ListStatus" DockPanel.Dock="Top" TextWrapping="Wrap" Text="Loading versions…" />
+      <ListBox x:Name="VersionList" SelectionChanged="VersionSelected" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Versions">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <StackPanel>
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.65" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+        <ListBox.ContextMenu>
+          <ContextMenu Opened="VersionMenuOpened">
+            <MenuItem x:Name="ExportItem" Header="Save source to folder…" Command="{x:Static local:MainWindow.ExportCommand}" />
+            <MenuItem x:Name="DeleteItem" Header="Delete source…" Click="DeleteClicked" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
+      </ListBox>
+    </DockPanel>
+    <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" Background="Transparent" />
+
+    <!-- Shown for versions that have not been downloaded yet -->
+    <StackPanel x:Name="Overview" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center" Width="440" Visibility="Collapsed">
+      <TextBlock x:Name="OverviewTitle" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" />
+      <TextBlock TextWrapping="Wrap" TextAlignment="Center" Opacity="0.75" Margin="0,12"
+                 Text="The game is downloaded from Mojang and turned back into Java source on this PC. This takes a few minutes." />
+      <StackPanel x:Name="StartPanel">
+        <TextBlock x:Name="FailureText" Foreground="IndianRed" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,12">
+          <CheckBox x:Name="EulaBox" Content="I agree to the" Click="EulaClicked" VerticalAlignment="Center" />
+          <TextBlock VerticalAlignment="Center" Margin="4,0,0,0">
+            <Hyperlink NavigateUri="https://www.minecraft.net/en-us/eula" RequestNavigate="OpenLink">Minecraft EULA</Hyperlink>
+          </TextBlock>
+        </StackPanel>
+        <Button x:Name="DownloadButton" Content="Download source" HorizontalAlignment="Center" Padding="18,8" Click="DownloadClicked" />
+        <TextBlock x:Name="WaitText" HorizontalAlignment="Center" Margin="0,10,0,0" Opacity="0.75" />
+      </StackPanel>
+      <StackPanel x:Name="ProgressPanel" Visibility="Collapsed">
+        <TextBlock x:Name="ProgressText" HorizontalAlignment="Center" Margin="0,0,0,8" />
+        <ProgressBar x:Name="Progress" Height="6" Maximum="1" />
+        <Button Content="Cancel" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="18,6" Click="CancelDownloadClicked" />
+      </StackPanel>
+    </StackPanel>
+
+    <Grid x:Name="ProjectPanel" Grid.Column="2" Visibility="Collapsed">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition x:Name="BuildRow" Height="0" />
+      </Grid.RowDefinitions>
+      <DockPanel Margin="6,10,10,6">
+        <TextBlock x:Name="ProjectTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Content="Save to folder…" Command="{x:Static local:MainWindow.ExportCommand}" ToolTip="Save a copy of the source (Ctrl+Shift+S)" Margin="0,0,6,0" />
+          <Button Content="Show in Explorer" Click="ShowSourcesClicked" Margin="0,0,6,0" />
+          <Button Content="Compile edits" Command="{x:Static local:MainWindow.CompileEditsCommand}" ToolTip="Compile only the files you changed (Ctrl+B)" Margin="0,0,6,0" />
+          <Button Content="Compile everything" Command="{x:Static local:MainWindow.CompileAllCommand}" ToolTip="Rebuild the whole game (Ctrl+Shift+B)" />
+        </StackPanel>
+      </DockPanel>
+
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="280" MinWidth="180" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <TabControl x:Name="Navigator">
+          <TabItem Header="Files">
+            <DockPanel Margin="4">
+              <TextBox x:Name="FileQuery" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="FileQueryChanged" ToolTip="Class name" AutomationProperties.Name="Class name" />
+              <Grid>
+                <TreeView x:Name="FileTree" SelectedItemChanged="TreeSelected" AutomationProperties.Name="Files"
+                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                  <TreeView.ItemTemplate>
+                    <HierarchicalDataTemplate ItemsSource="{Binding Children}"><TextBlock Text="{Binding Name}" /></HierarchicalDataTemplate>
+                  </TreeView.ItemTemplate>
+                </TreeView>
+                <ListBox x:Name="FileMatches" Visibility="Collapsed" SelectionChanged="PathSelected" ItemTemplate="{StaticResource PathRow}" AutomationProperties.Name="Matching files" />
+              </Grid>
+            </DockPanel>
+          </TabItem>
+          <TabItem Header="Search">
+            <DockPanel Margin="4">
+              <TextBox x:Name="TextQuery" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="TextQueryChanged" ToolTip="Text in all files" AutomationProperties.Name="Text in all files" />
+              <TextBlock x:Name="SearchStatus" DockPanel.Dock="Top" Margin="0,0,0,6" Opacity="0.75" Text="Type at least two characters" />
+              <ListBox x:Name="SearchHits" SelectionChanged="PathSelected" ItemTemplate="{StaticResource PathRow}" AutomationProperties.Name="Search results" />
+            </DockPanel>
+          </TabItem>
+          <TabItem x:Name="EditedTab" Header="Edited (0)">
+            <ListBox x:Name="EditedList" SelectionChanged="PathSelected" ItemTemplate="{StaticResource PathRow}" AutomationProperties.Name="Edited files" />
+          </TabItem>
+        </TabControl>
+        <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" Background="Transparent" />
+        <Grid Grid.Column="2">
+          <TextBlock x:Name="EmptyText" Text="Choose a class on the left. Ctrl+click a type name to jump to it." Opacity="0.7"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" />
+          <DockPanel x:Name="EditorPanel" Visibility="Collapsed">
+            <DockPanel DockPanel.Dock="Bottom" Margin="6,4,10,4">
+              <Button x:Name="RevertButton" DockPanel.Dock="Right" Content="Revert to original" Click="RevertClicked" Visibility="Collapsed" />
+              <TextBlock x:Name="PathText" Opacity="0.75" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <TabControl x:Name="Editors" SelectionChanged="EditorSelected" />
+          </DockPanel>
+        </Grid>
+      </Grid>
+
+      <GridSplitter Grid.Row="2" Height="5" HorizontalAlignment="Stretch" Background="Transparent" />
+      <DockPanel Grid.Row="3" Margin="6,0,10,10">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <Button DockPanel.Dock="Right" Content="Close" Click="CloseBuildPanelClicked" />
+          <Button x:Name="ShowJarButton" DockPanel.Dock="Right" Content="Show jar in Explorer" Click="ShowJarClicked" Margin="0,0,6,0" Visibility="Collapsed" />
+          <Button x:Name="StopButton" DockPanel.Dock="Right" Content="Stop" Click="StopBuildClicked" Margin="0,0,6,0" Visibility="Collapsed" />
+          <TextBlock x:Name="BuildStatus" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+        <Grid>
+          <TextBox x:Name="BuildLog" IsReadOnly="True" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Build log" />
+          <ListBox x:Name="Diagnostics" Visibility="Collapsed" SelectionChanged="PathSelected" ItemTemplate="{StaticResource PathRow}" AutomationProperties.Name="Compiler errors" />
+        </Grid>
+      </DockPanel>
+    </Grid>
+  </Grid>
+</Window>

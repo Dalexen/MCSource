@@ -124,7 +124,7 @@ private struct SearchSummary: View {
             if isSearching {
                 Text("Searching…")
             } else if isActive {
-                Text(count >= SourceSearch.limit ? "First \(count) matching lines" : "\(count) matching lines")
+                Text(count >= SourceSearch.limit ? "First \(count) matching lines" : "Matching lines: \(count)")
             } else {
                 Text("Type at least two characters")
             }

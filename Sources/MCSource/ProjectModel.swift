@@ -202,7 +202,7 @@ final class ProjectModel {
                         ? String(localized: "Built in \(seconds): \(report.compiledFiles) files compiled")
                         : String(localized: "Built in \(seconds): \(report.compiledFiles) files compiled, \(report.originalFiles.count) kept as original classes"))
                 } else {
-                    buildState = .failed(String(localized: "Build failed with \(report.diagnostics.count) errors"))
+                    buildState = .failed(String(localized: "Build failed. Errors: \(report.diagnostics.count)"))
                 }
             } catch is CancellationError {
                 buildState = .failed(String(localized: "Build cancelled"))

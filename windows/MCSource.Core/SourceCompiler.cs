@@ -78,7 +78,7 @@ public sealed class SourceCompiler(Workspace workspace)
 
     static BuildReport Failed(List<Diagnostic> errors, Action<string> log)
     {
-        log($"Build failed: {errors.Count} errors in {errors.Select(item => item.Path).Distinct().Count()} files.");
+        log($"Build failed. Errors: {errors.Count}, files: {errors.Select(item => item.Path).Distinct().Count()}.");
         return new BuildReport(null, 0, [], errors);
     }
 

@@ -9,6 +9,19 @@
     <KeyBinding Gesture="Ctrl+Shift+B" Command="{x:Static local:MainWindow.CompileAllCommand}" />
   </Window.InputBindings>
   <Window.Resources>
+    <!-- Hint inside an empty text box; Tag is the box -->
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="Visibility" Value="Collapsed" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="12,0,0,6" />
+      <Setter Property="Opacity" Value="0.65" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Tag.Text, RelativeSource={RelativeSource Self}}" Value="">
+          <Setter Property="Visibility" Value="Visible" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
     <DataTemplate x:Key="PathRow">
       <StackPanel ToolTip="{Binding Path}">
         <TextBlock Text="{Binding Name}" />
@@ -34,8 +47,10 @@
         <ComboBoxItem Content="All versions" />
         <ComboBoxItem Content="Downloaded" />
       </ComboBox>
-      <TextBox x:Name="VersionQuery" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="FilterChanged"
-               ToolTip="Find a version" AutomationProperties.Name="Find a version" />
+      <Grid DockPanel.Dock="Top">
+        <TextBox x:Name="VersionQuery" Margin="0,0,0,6" TextChanged="FilterChanged" AutomationProperties.Name="Find a version" />
+        <TextBlock Style="{StaticResource Hint}" Tag="{Binding ElementName=VersionQuery}" Text="Find a version" />
+      </Grid>
       <TextBlock x:Name="ListStatus" DockPanel.Dock="Top" TextWrapping="Wrap" Text="Loading versions…" />
       <ListBox x:Name="VersionList" SelectionChanged="VersionSelected" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Versions">
         <ListBox.ItemTemplate>
@@ -105,7 +120,10 @@
         <TabControl x:Name="Navigator">
           <TabItem Header="Files">
             <DockPanel Margin="4">
-              <TextBox x:Name="FileQuery" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="FileQueryChanged" ToolTip="Class name" AutomationProperties.Name="Class name" />
+              <Grid DockPanel.Dock="Top">
+                <TextBox x:Name="FileQuery" Margin="0,0,0,6" TextChanged="FileQueryChanged" AutomationProperties.Name="Class name" />
+                <TextBlock Style="{StaticResource Hint}" Tag="{Binding ElementName=FileQuery}" Text="Class name" />
+              </Grid>
               <Grid>
                 <TreeView x:Name="FileTree" SelectedItemChanged="TreeSelected" AutomationProperties.Name="Files"
                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
@@ -119,7 +137,10 @@
           </TabItem>
           <TabItem Header="Search">
             <DockPanel Margin="4">
-              <TextBox x:Name="TextQuery" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="TextQueryChanged" ToolTip="Text in all files" AutomationProperties.Name="Text in all files" />
+              <Grid DockPanel.Dock="Top">
+                <TextBox x:Name="TextQuery" Margin="0,0,0,6" TextChanged="TextQueryChanged" AutomationProperties.Name="Text in all files" />
+                <TextBlock Style="{StaticResource Hint}" Tag="{Binding ElementName=TextQuery}" Text="Text in all files" />
+              </Grid>
               <TextBlock x:Name="SearchStatus" DockPanel.Dock="Top" Margin="0,0,0,6" Opacity="0.75" Text="Type at least two characters" />
               <ListBox x:Name="SearchHits" SelectionChanged="PathSelected" ItemTemplate="{StaticResource PathRow}" AutomationProperties.Name="Search results" />
             </DockPanel>

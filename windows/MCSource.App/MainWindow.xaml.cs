@@ -359,7 +359,7 @@ public partial class MainWindow : Window
             var hits = await Task.Run(() => SourceSearch.Find(query, owner.Workspace, paths, cancel), cancel);
             if (cancel.IsCancellationRequested) return;
             SearchHits.ItemsSource = hits.Select(PathRow.Hit).ToList();
-            SearchStatus.Text = hits.Count >= SourceSearch.Limit ? $"First {hits.Count} matching lines" : $"{hits.Count} matching lines";
+            SearchStatus.Text = hits.Count >= SourceSearch.Limit ? $"First {hits.Count} matching lines" : hits.Count == 1 ? "1 matching line" : $"{hits.Count} matching lines";
         }
         catch (OperationCanceledException) { }
         catch (Exception error) { SearchStatus.Text = "Search failed. " + error.Message; }
@@ -411,7 +411,7 @@ public partial class MainWindow : Window
             report = await Task.Run(() => new SourceCompiler(owner.Workspace).BuildAsync(mode, log.Report, buildCancel.Token));
             owner.Jar = report.Jar ?? owner.Jar;
             var time = watch.Elapsed.TotalMinutes >= 1 ? $"{(int)watch.Elapsed.TotalMinutes} min {watch.Elapsed.Seconds} s" : $"{watch.Elapsed.Seconds} s";
-            BuildStatus.Text = report.Jar is null ? $"Build failed with {report.Diagnostics.Count} errors"
+            BuildStatus.Text = report.Jar is null ? report.Diagnostics.Count == 1 ? "Build failed with 1 error" : $"Build failed with {report.Diagnostics.Count} errors"
                 : $"Built {owner.Id} in {time}: {report.CompiledFiles} files compiled"
                     + (report.OriginalFiles.Count > 0 ? $", {report.OriginalFiles.Count} kept as original classes" : "");
             if (report.Diagnostics.Count > 0 && project == owner)

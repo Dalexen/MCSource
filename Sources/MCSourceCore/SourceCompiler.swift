@@ -47,7 +47,7 @@ public struct SourceCompiler: Sendable {
 
         func failed(_ diagnostics: [Diagnostic]) -> BuildReport {
             let count = Set(diagnostics.map(\.path)).count
-            log("Build failed: \(diagnostics.count) errors in \(count) files.")
+            log("Build failed. Errors: \(diagnostics.count), files: \(count).")
             return BuildReport(jar: nil, compiledFiles: 0, originalFiles: [], diagnostics: Self.numbered(diagnostics),
                                duration: Date().timeIntervalSince(started))
         }

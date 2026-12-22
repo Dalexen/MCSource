@@ -5,8 +5,8 @@ namespace MCSource.Core;
 /// <summary>Where everything lives on disk. Libraries and tools are shared between versions.</summary>
 public sealed class Storage(string? root = null)
 {
-    public string Root { get; } = root ?? Environment.GetEnvironmentVariable("MCSOURCE_HOME")
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MCSource");
+    public string Root { get; } = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root ?? Environment.GetEnvironmentVariable("MCSOURCE_HOME")
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MCSource")));
 
     internal string ManifestCache => Path.Combine(Root, "versions.json");
     internal string Tools => Path.Combine(Root, "tools");
@@ -35,6 +35,9 @@ public sealed record Changes(HashSet<string> Modified, HashSet<string> Deleted)
 /// <summary>The files of one version and side. Source paths are relative and always use forward slashes.</summary>
 public sealed record Workspace(string Root)
 {
+    /// <summary>The storage folder, which holds everything Java has to read.</summary>
+    internal string Home => Path.GetDirectoryName(Path.GetDirectoryName(Root))!;
+
     internal sealed record Info(int JavaMajor, string[] Classpath);
 
     /// <summary>Sources the user can edit.</summary>

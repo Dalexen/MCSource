@@ -60,19 +60,21 @@ public sealed record JavaToolchain(string Home, int Major)
 
     /// <summary>
     /// Runs java or javac and passes on each output line. Arguments go through a file, because
-    /// a Windows command line is too short for the game's library list. Cancelling stops the tool.
+    /// a Windows command line is too short for the game's library list. Paths inside the folder are made
+    /// relative to it: Java on Windows misreads arguments with letters outside the system code page, which
+    /// the folder may contain as part of the user's name. Cancelling stops the tool.
     /// </summary>
-    internal async Task<int> RunAsync(string tool, IEnumerable<string> arguments, Action<string> onLine, CancellationToken cancel)
+    internal async Task<int> RunAsync(string tool, string folder, IEnumerable<string> arguments, Action<string> onLine, CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
-        var argumentFile = Path.GetTempFileName();
+        var argumentFile = $"arguments-{Guid.NewGuid():N}.txt";
         try
         {
-            var quoted = arguments.Select(text => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"");
-            await File.WriteAllLinesAsync(argumentFile, quoted, new UTF8Encoding(false), cancel);
+            var quoted = arguments.Select(text => "\"" + text.Replace(folder + Path.DirectorySeparatorChar, "").Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"");
+            await File.WriteAllLinesAsync(Path.Combine(folder, argumentFile), quoted, new UTF8Encoding(false), cancel);
             var start = new ProcessStartInfo(Tool(tool))
             {
-                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder,
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             };
             // JVM options are not allowed inside javac's argument file, so these are passed directly.
@@ -98,7 +100,7 @@ public sealed record JavaToolchain(string Home, int Major)
             }
             return process.ExitCode;
         }
-        finally { File.Delete(argumentFile); }
+        finally { File.Delete(Path.Combine(folder, argumentFile)); }
     }
 
     const int CompileHeap = 1536;

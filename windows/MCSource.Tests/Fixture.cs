@@ -14,9 +14,9 @@ static class Fixture
         ["net/minecraft/World.java"] = "package net.minecraft;\n\npublic class World {\n   public int total() {\n      return new Block().size() * 2;\n   }\n}\n",
     };
 
-    /// <summary>A folder with a space and an accent, as Windows user names often have.</summary>
+    /// <summary>A folder with letters that no single Windows code page covers, as user names can have.</summary>
     public static Storage NewStorage() =>
-        new(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "MCSource tést " + Guid.NewGuid().ToString("N"))).FullName);
+        new(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "MCSource tést 名前 " + Guid.NewGuid().ToString("N"))).FullName);
 
     public static void Write(string folder, Dictionary<string, string> files)
     {
@@ -33,7 +33,7 @@ static class Fixture
         var temp = Directory.CreateTempSubdirectory().FullName;
         Write(Path.Combine(temp, "in"), sources);
         var output = new List<string>();
-        var status = await JavaToolchain.Best(17).RunAsync("javac",
+        var status = await JavaToolchain.Best(17).RunAsync("javac", temp,
             ["--release", "17", "-d", Path.Combine(temp, "out"), .. sources.Keys.Select(path => Path.Combine(temp, "in", path))], output.Add, default);
         Assert.True(status == 0, string.Join('\n', output));
         Directory.CreateDirectory(Path.GetDirectoryName(jar)!);

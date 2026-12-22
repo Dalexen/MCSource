@@ -67,7 +67,7 @@ public class CoreTests
     [Fact]
     public void ReadsCompilerErrorsWithWindowsPaths()
     {
-        var error = Assert.Single(SourceCompiler.Parse([@"C:\Users\a b\src\net\X.java:12: error: ';' expected", "  int a", "1 error"], @"C:\Users\a b\src"));
+        var error = Assert.Single(SourceCompiler.Parse([@"versions\1.0-client\src\net\X.java:12: error: ';' expected", "  int a", "1 error"], @"versions\1.0-client\src"));
         Assert.Equal(new Diagnostic("net/X.java", 12, "';' expected"), error);
     }
 
@@ -194,7 +194,7 @@ public class CoreTests
         var file = Path.Combine(folder, "Wait.java");
         File.WriteAllText(file, "class Wait { public static void main(String[] a) throws Exception { System.out.println(\"up\"); Thread.sleep(60000); } }");
         using var cancel = new CancellationTokenSource();
-        var run = JavaToolchain.Best(17).RunAsync("java", [file], line => { if (line == "up") cancel.Cancel(); }, cancel.Token);
+        var run = JavaToolchain.Best(17).RunAsync("java", folder, [file], line => { if (line == "up") cancel.Cancel(); }, cancel.Token);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(40)));
         Directory.Delete(folder, true);
     }

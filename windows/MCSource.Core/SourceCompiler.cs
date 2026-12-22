@@ -107,13 +107,13 @@ public sealed class SourceCompiler(Workspace workspace)
         List<string> paths, string[] extra, Workspace.Info info, JavaToolchain jdk, string classes, CancellationToken cancel)
     {
         var output = new List<string>();
-        var status = await jdk.RunAsync("javac", [
+        var status = await jdk.RunAsync("javac", workspace.Home, [
             "--release", info.JavaMajor.ToString(), "-encoding", "UTF-8", "-proc:none", "-implicit:none", "-nowarn", "-g", "-Xmaxerrs", "100000",
             "-classpath", string.Join(Path.PathSeparator, [.. extra, workspace.NamedJar, .. info.Classpath]),
             "-d", classes, .. paths.Select(workspace.SourceFile),
         ], output.Add, cancel);
         if (status == 0) return [];
-        var diagnostics = Parse(output, workspace.Sources);
+        var diagnostics = Parse(output, Path.GetRelativePath(workspace.Home, workspace.Sources));
         if (diagnostics.Count == 0)
             throw new SourceException($"The Java compiler stopped with exit code {status}.\n" + string.Join('\n', output.TakeLast(15)));
         return diagnostics;

@@ -110,7 +110,7 @@ public sealed class SourcePreparer(Storage storage)
         await File.WriteAllTextAsync(tiny, MappingConverter.ToTiny(await File.ReadAllTextAsync(mappings, cancel)), new UTF8Encoding(false), cancel);
         var log = new List<string>();
         // Obfuscated jars name their locals "☃" or "$$0"; both are replaced with names based on the type.
-        var status = await jdk.RunAsync("java", [
+        var status = await jdk.RunAsync("java", storage.Root, [
             $"-Xmx{JavaToolchain.DecompileHeap}m", "-jar", RemapperJar, game, workspace.NamedJar, tiny, "official", "named", .. classpath,
             "--renameInvalidLocals", @"--invalidLvNamePattern=\$\$\d+", "--rebuildSourceFilenames", "--ignoreConflicts",
         ], log.Add, cancel);
@@ -132,7 +132,7 @@ public sealed class SourcePreparer(Storage storage)
         Directory.CreateDirectory(partial);
         var log = new List<string>();
         var step = 0;
-        var status = await jdk.RunAsync("java", [
+        var status = await jdk.RunAsync("java", storage.Root, [
             $"-Xmx{JavaToolchain.DecompileHeap}m", "-jar", VineflowerJar, "--skip-extra-files",
             $"--thread-count={Math.Max(1, Environment.ProcessorCount - 2)}",
             .. gameOnly ? prefixes.Select(prefix => "--only=" + prefix) : [],
